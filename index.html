@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>進捗報告アプリ | Progress Hub</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ec: {
+              bg: '#0a0d12',
+              panel: '#11161f',
+              card: '#161d29',
+              hover: '#1c2535',
+              border: '#232e42',
+              cyan: '#06b6d4',
+              cyanDark: '#0891b2',
+              cyanLight: '#22d3ee',
+            }
+          },
+          fontFamily: {
+            futura: ['Futura', 'Century Gothic', 'Segoe UI', 'Noto Sans JP', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Futura', 'Century Gothic', 'Segoe UI', 'Noto Sans JP', sans-serif;
+      background-color: #0a0d12;
+      color: #e2e8f0;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0d12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232e42;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #0891b2;
+    }
+    .progress-fill {
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col bg-ec-bg text-slate-100 select-none sm:select-auto">
+
+  <!-- モバイル用オーバーレイ -->
+  <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- メインレイアウト -->
+  <div class="flex flex-1 overflow-hidden relative">
+
+    <!-- 左サイドバー -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-ec-panel border-r border-ec-border flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
+      <!-- サーバーヘッダー -->
+      <div class="h-14 px-4 border-b border-ec-border flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-ec-cyan to-ec-cyanDark flex items-center justify-center text-slate-950 font-bold text-sm shadow-lg shadow-cyan-500/20 shrink-0">
+            PH
+          </div>
+          <div class="truncate">
+            <h1 class="text-sm font-bold tracking-wide text-white truncate">進捗報告アプリ</h1>
+            <p class="text-[10px] text-ec-cyanLight tracking-widest uppercase">Progress Hub</p>
+          </div>
+        </div>
+        <button class="lg:hidden p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-ec-hover" onclick="toggleSidebar(false)" aria-label="閉じる">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- チャンネル一覧 -->
+      <div class="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+        <div>
+          <div class="flex items-center justify-between px-2 mb-1.5">
+            <span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">チャンネル</span>
+            <div class="flex items-center gap-1">
+              <button onclick="openJoinChannelModal()" class="p-1 rounded hover:bg-ec-hover text-slate-400 hover:text-amber-300 transition" title="招待コードで参加">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+              </button>
+              <button onclick="openChannelModal()" class="p-1 rounded hover:bg-ec-hover text-slate-400 hover:text-ec-cyanLight transition" title="チャンネルを作成">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <nav id="channelList" class="space-y-1"></nav>
+        </div>
+
+        <!-- サーバー全体の簡易サマリー -->
+        <div class="mx-1 p-3 rounded-xl bg-ec-card border border-ec-border">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-slate-400 font-medium">参加中全体の達成率</span>
+            <span id="sidebarOverallPct" class="font-bold text-ec-cyanLight">0%</span>
+          </div>
+          <div class="w-full h-2 bg-ec-bg rounded-full overflow-hidden">
+            <div id="sidebarOverallBar" class="progress-fill h-full bg-gradient-to-r from-ec-cyanDark to-ec-cyanLight rounded-full" style="width: 0%"></div>
+          </div>
+          <p id="sidebarTaskSummary" class="mt-2 text-[11px] text-slate-400">タスク: 0件</p>
+        </div>
+      </div>
+
+      <!-- 下部プロフィールバー -->
+      <div class="p-2.5 border-t border-ec-border bg-[#0d1118] shrink-0">
+        <button onclick="openProfileModal()" class="w-full p-2 rounded-xl hover:bg-ec-hover transition flex items-center justify-between gap-2 text-left group">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="profileAvatar" class="w-9 h-9 rounded-full bg-ec-cyanDark flex items-center justify-center font-bold text-sm text-white shrink-0 shadow">
+              メ
+            </div>
+            <div class="min-w-0">
+              <div id="profileNameDisplay" class="text-sm font-bold text-white truncate">メンバー</div>
+              <div id="profileRoleBadge" class="inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5"></div>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-slate-500 group-hover:text-ec-cyanLight shrink-0 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden bg-ec-bg">
+
+      <!-- トップヘッダー -->
+      <header class="h-14 px-4 border-b border-ec-border bg-ec-panel/80 backdrop-blur flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button class="lg:hidden p-2 -ml-2 rounded-lg text-slate-300 hover:bg-ec-hover" onclick="toggleSidebar(true)" aria-label="メニュー">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <span class="text-ec-cyanLight font-bold text-lg">#</span>
+          <h2 id="headerChannelTitle" class="text-base sm:text-lg font-bold text-white truncate">チャンネル未選択</h2>
+          <span id="headerChannelDesc" class="hidden md:inline-block text-xs text-slate-400 truncate border-l border-ec-border pl-2.5"></span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="inviteCodeBtn" onclick="copyCurrentInviteCode()" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold transition" title="招待コードをコピー">
+            <span>招待:</span>
+            <span id="inviteCodeLabel" class="tracking-widest">------</span>
+          </button>
+          <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-500/20 text-slate-300 border border-slate-500/40" title="オンライン同期の状態">
+            <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="syncStatusText">接続中...</span>
+          </span>
+          <button onclick="openTaskModal()" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition shadow-lg shadow-cyan-500/20">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>タスク追加</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- スクロールエリア -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+
+        <!-- 進捗ダッシュボード -->
+        <section class="p-4 sm:p-5 rounded-2xl bg-ec-panel border border-ec-border shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-3">
+            <div>
+              <p class="text-[11px] font-bold tracking-widest text-ec-cyanLight uppercase mb-0.5">PROGRESS OVERVIEW</p>
+              <h3 id="dashboardSubtitle" class="text-sm sm:text-base font-bold text-white">達成状況</h3>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="dashboardPct" class="text-3xl sm:text-4xl font-bold text-ec-cyanLight tracking-tight">0</span>
+              <span class="text-sm font-bold text-slate-400">%</span>
+            </div>
+          </div>
+
+          <div class="w-full h-3 bg-ec-bg rounded-full overflow-hidden border border-ec-border/60 mb-4">
+            <div id="dashboardProgressBar" class="progress-fill h-full bg-gradient-to-r from-cyan-600 via-ec-cyan to-ec-cyanLight rounded-full" style="width: 0%"></div>
+          </div>
+
+          <!-- ステータス件数 -->
+          <div id="statusCounters" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        </section>
+
+        <!-- タブ切替 & フィルター -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="inline-flex p-1 rounded-xl bg-ec-panel border border-ec-border self-start flex-wrap">
+            <button id="tabTasks" onclick="switchView('tasks')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-ec-cyan text-slate-950">
+              タスク・To-Do
+            </button>
+            <button id="tabChat" onclick="switchView('chat')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5">
+              <span>ひとこと報告</span>
+              <span id="chatCountBadge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-ec-card text-slate-300">0</span>
+            </button>
+            <button id="tabBoard" onclick="switchView('board')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5">
+              <span>掲示板</span>
+              <span id="boardCountBadge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-ec-card text-slate-300">0</span>
+            </button>
+          </div>
+
+          <div id="statusFilterBar" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <!-- タスク一覧ビュー -->
+        <section id="tasksView" class="space-y-4">
+          <div id="taskList" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ひとこと報告ビュー -->
+        <section id="chatView" class="hidden space-y-4">
+          <form onsubmit="handleAddMessage(event)" class="p-4 rounded-2xl bg-ec-panel border border-ec-border space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs text-slate-400">
+                <span>投稿者:</span>
+                <span id="chatComposerAuthor" class="font-bold text-white"></span>
+                <span id="chatComposerRole" class="px-1.5 py-0.5 rounded text-[10px] font-bold"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label class="text-xs text-slate-400">タグ:</label>
+                <select id="messageTagInput" class="bg-ec-card border border-ec-border rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-ec-cyan">
+                  <option value="報告">報告</option>
+                  <option value="相談">相談</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- To-Doとの紐付け設定 -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-xl bg-ec-card/60 border border-ec-border/80">
+              <div class="flex items-center gap-2 flex-1 min-w-0">
+                <span class="text-[11px] font-bold text-ec-cyanLight shrink-0">To-Do紐付け:</span>
+                <select id="messageTodoSelect" class="flex-1 min-w-0 bg-ec-panel border border-ec-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-ec-cyan">
+                  <option value="">（なし）</option>
+                </select>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer shrink-0 select-none">
+                <input id="messageCompleteTodo" type="checkbox" class="w-3.5 h-3.5 rounded accent-cyan-400" />
+                <span>同時に完了にする</span>
+              </label>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="messageTextInput" type="text" placeholder="例: 今日はスポーンのゲート柱まで完成！次は屋根やります" required class="flex-1 bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+              <label class="px-3.5 py-2.5 rounded-xl bg-ec-card hover:bg-ec-hover border border-ec-border text-slate-300 hover:text-ec-cyanLight text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0" title="画像を添付">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span class="sm:hidden lg:inline text-xs">画像/GIF</span>
+                <input id="messageImageInput" type="file" accept="image/*,image/gif" multiple class="hidden" onchange="handleImageFileSelect(event)" />
+              </label>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 font-bold text-sm transition shrink-0">
+                送信する
+              </button>
+            </div>
+
+            <div id="composerImagePreview" class="hidden flex flex-wrap gap-2 pt-1"></div>
+          </form>
+
+          <div id="messageList" class="space-y-2.5"></div>
+        </section>
+
+        <!-- 掲示板ビュー -->
+        <section id="boardView" class="hidden space-y-4">
+          <form onsubmit="handleAddBoardPost(event)" class="p-4 rounded-2xl bg-ec-panel border border-ec-border space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-ec-cyanLight">掲示板にお知らせ・メモを投稿</span>
+              <div class="flex items-center gap-1.5">
+                <label class="text-xs text-slate-400">分類:</label>
+                <select id="boardCategoryInput" class="bg-ec-card border border-ec-border rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-ec-cyan">
+                  <option value="お知らせ">お知らせ</option>
+                  <option value="メモ">メモ</option>
+                  <option value="重要">重要</option>
+                </select>
+              </div>
+            </div>
+            <input id="boardTitleInput" type="text" placeholder="タイトル *" required class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+            <textarea id="boardBodyInput" rows="3" placeholder="本文（お知らせ内容や共有メモなど） *" required class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="px-3.5 py-2 rounded-xl bg-ec-card hover:bg-ec-hover border border-ec-border text-slate-300 hover:text-ec-cyanLight text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                <span>画像 / GIF を添付</span>
+                <input id="boardImageInput" type="file" accept="image/*,image/gif" multiple class="hidden" onchange="handleBoardImageSelect(event)" />
+              </label>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 font-bold text-sm transition">
+                掲示板に投稿
+              </button>
+            </div>
+            <div id="boardImagePreview" class="hidden flex flex-wrap gap-2 pt-1"></div>
+          </form>
+
+          <div id="boardList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- モーダル: 画像拡大プレビュー -->
+  <div id="imageLightbox" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-sm" onclick="closeImageLightbox()">
+    <div class="relative max-w-4xl max-h-[90vh] flex flex-col items-center">
+      <button type="button" onclick="closeImageLightbox()" class="mb-2 self-end px-3 py-1 rounded-lg bg-ec-panel/80 border border-ec-border text-white text-xs font-bold hover:bg-ec-hover">✕ 閉じる</button>
+      <img id="lightboxImg" src="" alt="拡大画像" class="max-w-full max-h-[80vh] rounded-xl border border-ec-border shadow-2xl object-contain" onclick="event.stopPropagation()" />
+    </div>
+  </div>
+
+  <!-- モーダル: チャンネル追加 -->
+  <div id="channelModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-ec-panel border border-ec-border shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-ec-border flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">新しいチャンネルを作成</h3>
+        <button onclick="closeModal('channelModal')" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleAddChannel(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">チャンネル名 *</label>
+          <input id="channelNameInput" type="text" required placeholder="例: 内装・装飾" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">説明（任意）</label>
+          <input id="channelDescInput" type="text" placeholder="例: 建物内の装飾や照明調整など" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+        </div>
+        <p class="text-[11px] text-slate-400">※作成時に6桁の招待コードが自動発行されます。</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('channelModal')" class="px-4 py-2 rounded-xl bg-ec-card hover:bg-ec-hover text-slate-300 text-sm font-bold transition">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 text-sm font-bold transition">作成する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル: 招待コードで参加 -->
+  <div id="joinChannelModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-ec-panel border border-ec-border shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-ec-border flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">招待コードでチャンネルに参加</h3>
+        <button onclick="closeModal('joinChannelModal')" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleJoinChannel(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">6桁の招待コード *</label>
+          <input id="joinCodeInput" type="text" required maxlength="6" placeholder="例: A1B2C3" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white tracking-widest uppercase placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <p id="joinCodeError" class="hidden mt-1.5 text-xs text-rose-400 font-bold"></p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('joinChannelModal')" class="px-4 py-2 rounded-xl bg-ec-card hover:bg-ec-hover text-slate-300 text-sm font-bold transition">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">参加する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル: タスク追加 -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-ec-panel border border-ec-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-ec-border flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-white">新しいタスクを追加</h3>
+        <button onclick="closeModal('taskModal')" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleAddTask(event)" class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">タスク名 *</label>
+          <input id="taskTitleInput" type="text" required placeholder="例: スポーン地点のゲート建築" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1.5">チャンネル</label>
+            <select id="taskChannelInput" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-ec-cyan"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1.5">担当（ロール or @ユーザー名）</label>
+            <input id="taskAssigneeInput" type="text" list="assigneeSuggestions" placeholder="例: @建築班 または @そーとん" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+            <datalist id="assigneeSuggestions"></datalist>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-bold text-slate-300">To-Doリスト（重み pt を設定）</label>
+            <button type="button" onclick="addModalTodoRow()" class="text-xs font-bold text-ec-cyanLight hover:underline">＋ 行を追加</button>
+          </div>
+          <div id="modalTodoRows" class="space-y-2"></div>
+          <p class="text-[11px] text-slate-500 mt-1.5">※初期ステータスは「未着手」で作成されます。追加後にカード上で変更できます。</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-ec-border">
+          <button type="button" onclick="closeModal('taskModal')" class="px-4 py-2 rounded-xl bg-ec-card hover:bg-ec-hover text-slate-300 text-sm font-bold transition">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 text-sm font-bold transition">タスクを追加</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル: プロフィール & ロール設定 -->
+  <div id="profileModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-ec-panel border border-ec-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-ec-border flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-white">プロフィール & ロール設定</h3>
+        <button onclick="closeModal('profileModal')" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleSaveProfile(event)" class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">表示名 *</label>
+          <input id="profileNameInput" type="text" required class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-ec-cyan" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">自分のロール</label>
+          <select id="profileRoleSelect" class="w-full bg-ec-card border border-ec-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-ec-cyan"></select>
+        </div>
+        <div class="p-3 rounded-xl bg-ec-card/60 border border-ec-border space-y-2">
+          <label class="block text-[11px] font-bold text-slate-400">新しいロールを追加（任意）</label>
+          <div class="flex gap-2">
+            <input id="newRoleNameInput" type="text" placeholder="例: 建築班" class="flex-1 bg-ec-panel border border-ec-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-ec-cyan" />
+            <select id="newRoleColorInput" class="bg-ec-panel border border-ec-border rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-ec-cyan">
+              <option value="cyan">シアン</option>
+              <option value="emerald">グリーン</option>
+              <option value="amber">イエロー</option>
+              <option value="purple">パープル</option>
+              <option value="rose">ローズ</option>
+              <option value="slate">グレー</option>
+            </select>
+            <button type="button" onclick="handleAddRole()" class="px-3 py-1.5 rounded-lg bg-ec-cyan text-slate-950 text-xs font-bold">追加</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-ec-border">
+          <button type="button" id="deleteChannelBtn" onclick="confirmDeleteCurrentChannel()" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold transition">このチャンネルを削除</button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="closeModal('profileModal')" class="px-4 py-2 rounded-xl bg-ec-card hover:bg-ec-hover text-slate-300 text-sm font-bold transition">キャンセル</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 text-sm font-bold transition">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 通知トースト（alert代替） -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-[70] hidden max-w-sm px-4 py-3 rounded-xl bg-ec-panel border border-ec-cyan/50 text-slate-100 text-xs font-bold shadow-2xl"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'earth-creator-default';
+    const manualFirebaseConfig = {
+      apiKey: "AIzaSyBslAcfjKkhU_mA7zDsxWzHXIWcRd00fx0",
+      authDomain: "earth-creator-progress-hub.firebaseapp.com",
+      projectId: "earth-creator-progress-hub",
+      storageBucket: "earth-creator-progress-hub.firebasestorage.app",
+      messagingSenderId: "314565195714",
+      appId: "1:314565195714:web:00861ab423c4e81b3e085b"
+    };
+    const hasManualConfig = Boolean(manualFirebaseConfig && manualFirebaseConfig.apiKey);
+    const firebaseConfig = (!hasManualConfig && typeof __firebase_config !== 'undefined')
+      ? JSON.parse(__firebase_config)
+      : manualFirebaseConfig;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let sharedDocRef = null;
+    let isRemoteUpdating = false;
+    let isCloudReady = false;
+
+    function updateSyncBadge(mode, text) {
+      const badge = document.getElementById('syncStatusBadge');
+      const dot = document.getElementById('syncStatusDot');
+      const label = document.getElementById('syncStatusText');
+      if (!badge || !dot || !label) return;
+
+      if (mode === 'online') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else if (mode === 'syncing') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/40';
+        dot.className = 'w-2 h-2 rounded-full bg-cyan-400 animate-ping';
+      } else if (mode === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+      label.textContent = text;
+    }
+
+    /**
+     * Firestore に保存できない値（undefined, 関数, 非プレーンオブジェクト, 配列内の入れ子配列）を
+     * 安全なプレーン構造へ正規化する。
+     */
+    function sanitizeForFirestore(value, isInsideArray = false) {
+      if (value === null || value === undefined) return null;
+      const t = typeof value;
+      if (t === 'string' || t === 'number' || t === 'boolean') {
+        if (t === 'number' && !Number.isFinite(value)) return 0;
+        return value;
+      }
+      if (t === 'function' || t === 'symbol' || t === 'bigint') {
+        return null;
+      }
+      if (Array.isArray(value)) {
+        const mapped = value.map(item => {
+          // Firestore は配列の直下に配列を置けないため、入れ子配列はフラット化または文字列化
+          if (Array.isArray(item)) {
+            return JSON.stringify(item.map(v => sanitizeForFirestore(v, true)));
+          }
+          return sanitizeForFirestore(item, true);
+        });
+        return isInsideArray ? JSON.stringify(mapped) : mapped;
+      }
+      if (t === 'object') {
+        const proto = Object.getPrototypeOf(value);
+        if (proto !== Object.prototype && proto !== null) {
+          return null;
+        }
+        const out = {};
+        for (const [k, v] of Object.entries(value)) {
+          if (v === undefined || typeof v === 'function') continue;
+          out[k] = sanitizeForFirestore(v, false);
+        }
+        return out;
+      }
+      return null;
+    }
+
+    async function initCloudSync() {
+      if (!firebaseConfig) {
+        updateSyncBadge('local', 'ローカル保存のみ');
+        return;
+      }
+      try {
+        updateSyncBadge('syncing', '接続中...');
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        if (!hasManualConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          try {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } catch (tokenErr) {
+            if (tokenErr && tokenErr.code === 'auth/custom-token-mismatch') {
+              await signInAnonymously(auth);
+            } else {
+              throw tokenErr;
+            }
+          }
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          updateSyncBadge('local', 'ローカル保存のみ');
+          return;
+        }
+        window.myUid = currentUser.uid;
+
+        sharedDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'workspace', 'main');
+        isCloudReady = true;
+        updateSyncBadge('online', 'オンライン同期');
+
+        onSnapshot(sharedDocRef, (snap) => {
+          if (snap.exists()) {
+            isRemoteUpdating = true;
+            const data = snap.data();
+            if (typeof window.applyRemoteState === 'function') {
+              window.applyRemoteState(data);
+            }
+            isRemoteUpdating = false;
+            updateSyncBadge('online', 'オンライン同期');
+          } else if (window.state) {
+            window.saveSharedState(window.state);
+          }
+        }, (err) => {
+          console.error('クラウド同期エラー:', err);
+          updateSyncBadge('error', '同期エラー');
+        });
+      } catch (e) {
+        console.error('クラウド初期化エラー:', e);
+        updateSyncBadge('error', '同期エラー');
+      }
+    }
+
+    window.saveSharedState = async function(stateObj) {
+      if (isRemoteUpdating || !isCloudReady || !currentUser || !sharedDocRef) return;
+      try {
+        updateSyncBadge('syncing', '同期中...');
+        const rawPayload = {
+          roles: Array.isArray(stateObj.roles) ? stateObj.roles : [],
+          channels: Array.isArray(stateObj.channels) ? stateObj.channels : [],
+          tasks: Array.isArray(stateObj.tasks) ? stateObj.tasks : [],
+          messages: Array.isArray(stateObj.messages) ? stateObj.messages : [],
+          boardPosts: Array.isArray(stateObj.boardPosts) ? stateObj.boardPosts : [],
+          updatedAt: Date.now()
+        };
+        const payload = sanitizeForFirestore(rawPayload, false);
+        const approxBytes = new Blob([JSON.stringify(payload)]).size;
+        if (approxBytes > 980000) {
+          updateSyncBadge('error', '容量超過');
+          if (typeof window.showToast === 'function') {
+            window.showToast('GIFや動画が大きすぎてクラウド保存上限（約1MB）を超えました。容量を小さくしてください。');
+          }
+          return;
+        }
+        await setDoc(sharedDocRef, payload, { merge: true });
+        updateSyncBadge('online', 'オンライン同期');
+      } catch (e) {
+        console.error('クラウド保存エラー:', e);
+        updateSyncBadge('error', '保存エラー');
+        if (typeof window.showToast === 'function') {
+          window.showToast('クラウド保存に失敗しました（Consoleを確認してください）');
+        }
+      }
+    };
+
+    initCloudSync();
+  </script>
+
+  <script>
+    const STORAGE_KEY = 'earth_creator_progress_app_v1';
+    const JOINED_KEY = 'earth_creator_joined_channels_v1';
+    const MAX_MEDIA_DATA_URL_LENGTH = 700000; // Firestore 1MB制限対策
+
+    const ROLE_COLOR_PRESETS = {
+      cyan: { badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40', dot: 'bg-cyan-400' },
+      emerald: { badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40', dot: 'bg-emerald-400' },
+      amber: { badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40', dot: 'bg-amber-400' },
+      purple: { badgeClass: 'bg-purple-500/20 text-purple-300 border border-purple-500/40', dot: 'bg-purple-400' },
+      rose: { badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/40', dot: 'bg-rose-400' },
+      slate: { badgeClass: 'bg-slate-500/20 text-slate-300 border border-slate-500/40', dot: 'bg-slate-400' },
+    };
+
+    const STATUSES = ['未着手', '作業中', '確認待ち', '完了'];
+
+    const STATUS_STYLES = {
+      '未着手': 'bg-slate-500/20 text-slate-300 border-slate-500/40',
+      '作業中': 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+      '確認待ち': 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+      '完了': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+    };
+
+    const MESSAGE_TAG_STYLES = {
+      '報告': 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
+      '相談': 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
+      '完了': 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+    };
+
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3600);
+    }
+    window.showToast = showToast;
+
+    function createInitialState() {
+      return {
+        profile: { name: 'メンバー', role: '' },
+        roles: [],
+        channels: [],
+        tasks: [],
+        messages: [],
+        boardPosts: [],
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createInitialState();
+        const parsed = JSON.parse(raw);
+        return {
+          profile: parsed.profile || { name: 'メンバー', role: '' },
+          roles: Array.isArray(parsed.roles) ? parsed.roles : [],
+          channels: Array.isArray(parsed.channels) ? parsed.channels : [],
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+          messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+          boardPosts: Array.isArray(parsed.boardPosts) ? parsed.boardPosts : [],
+        };
+      } catch (e) {
+        return createInitialState();
+      }
+    }
+
+    function loadJoinedChannels() {
+      try {
+        const raw = localStorage.getItem(JOINED_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveJoinedChannels(list) {
+      try {
+        localStorage.setItem(JOINED_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function generateInviteCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      window.state = state;
+      if (typeof window.saveSharedState === 'function') {
+        window.saveSharedState(state);
+      }
+    }
+
+    function getRoleInfo(roleIdOrName) {
+      if (!roleIdOrName) return null;
+      const found = (state.roles || []).find(r => r.id === roleIdOrName || r.label === roleIdOrName);
+      if (!found) return null;
+      const preset = ROLE_COLOR_PRESETS[found.color] || ROLE_COLOR_PRESETS.slate;
+      return { ...found, badgeClass: preset.badgeClass, dot: preset.dot };
+    }
+
+    let state = loadState();
+    window.state = state;
+    let joinedChannelIds = loadJoinedChannels();
+    let currentChannelId = null;
+    window.currentChannelId = currentChannelId;
+    let currentView = 'tasks';
+    let statusFilter = 'すべて';
+    let deleteChannelArmed = false;
+    let pendingImages = [];
+    let pendingBoardImages = [];
+    let selectedTodoRef = '';
+
+    function getVisibleChannels() {
+      return state.channels.filter(ch => {
+        if (!ch.inviteCode) return true;
+        if (window.myUid && ch.creatorId === window.myUid) return true;
+        if (joinedChannelIds.includes(ch.id)) return true;
+        return false;
+      });
+    }
+
+    function isCurrentUserCreator(ch) {
+      if (!ch) return false;
+      if (!ch.creatorId) return false;
+      return Boolean(window.myUid && ch.creatorId === window.myUid);
+    }
+
+    window.applyRemoteState = function(data) {
+      if (Array.isArray(data.roles)) state.roles = data.roles;
+      if (Array.isArray(data.channels)) state.channels = data.channels;
+      if (Array.isArray(data.tasks)) state.tasks = data.tasks;
+      if (Array.isArray(data.messages)) state.messages = data.messages;
+      if (Array.isArray(data.boardPosts)) state.boardPosts = data.boardPosts;
+      window.state = state;
+      const visible = getVisibleChannels();
+      if ((!currentChannelId || !visible.some(c => c.id === currentChannelId)) && visible.length > 0) {
+        currentChannelId = visible[0].id;
+        window.currentChannelId = currentChannelId;
+      } else if (visible.length === 0) {
+        currentChannelId = null;
+        window.currentChannelId = null;
+      }
+      render();
+    };
+
+    function readMediaFileAsDataUrl(file, onSuccess) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const result = typeof ev.target.result === 'string' ? ev.target.result : '';
+        if (!result) return;
+        if (result.length > MAX_MEDIA_DATA_URL_LENGTH) {
+          showToast(`「${file.name}」はサイズが大きすぎるため添付できません（約500KB以下推奨）`);
+          return;
+        }
+        onSuccess(result);
+      };
+      reader.onerror = () => {
+        showToast(`「${file.name}」の読み込みに失敗しました`);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleImageFileSelect(e) {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        if (!file.type.startsWith('image/')) return;
+        readMediaFileAsDataUrl(file, (src) => {
+          pendingImages.push(src);
+          renderComposerImagePreview();
+        });
+      });
+      e.target.value = '';
+    }
+
+    function removePendingImage(idx) {
+      pendingImages.splice(idx, 1);
+      renderComposerImagePreview();
+    }
+
+    function renderComposerImagePreview() {
+      const container = document.getElementById('composerImagePreview');
+      if (!container) return;
+      if (pendingImages.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+      container.classList.remove('hidden');
+      container.innerHTML = pendingImages.map((src, idx) => `
+        <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-ec-border bg-ec-card group">
+          <img src="${src}" alt="添付プレビュー" class="w-full h-full object-cover" />
+          <button type="button" onclick="removePendingImage(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center justify-center hover:bg-rose-500 transition" title="削除">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function handleAddMessage(e) {
+      e.preventDefault();
+      const text = document.getElementById('messageTextInput').value.trim();
+      const tag = document.getElementById('messageTagInput').value;
+      const todoSelect = document.getElementById('messageTodoSelect');
+      const completeTodoCheck = document.getElementById('messageCompleteTodo');
+      if (!text && pendingImages.length === 0) return;
+
+      const roleInfo = getRoleInfo(state.profile.role);
+      let linkedTaskTitle = '';
+      let linkedTodoText = '';
+      const todoRef = todoSelect ? todoSelect.value : '';
+      selectedTodoRef = todoRef;
+
+      if (todoRef && todoRef.includes('::')) {
+        const [taskId, todoId] = todoRef.split('::');
+        const task = state.tasks.find(t => t.id === taskId);
+        if (task && Array.isArray(task.todos)) {
+          const td = task.todos.find(item => item.id === todoId);
+          if (td) {
+            linkedTaskTitle = task.title;
+            linkedTodoText = td.text;
+            if (completeTodoCheck && completeTodoCheck.checked) {
+              td.done = true;
+              if (getTaskProgress(task) === 100) task.status = '完了';
+            }
+          }
+        }
+      }
+
+      const images = pendingImages.filter(src => typeof src === 'string' && src.startsWith('data:'));
+      state.messages.unshift({
+        id: 'msg_' + Date.now(),
+        channelId: currentChannelId || '',
+        author: state.profile.name || 'メンバー',
+        role: roleInfo ? roleInfo.id : '',
+        tag,
+        text,
+        images,
+        linkedTaskTitle,
+        linkedTodoText,
+        timestamp: getNowTimeLabel(),
+      });
+
+      pendingImages = [];
+      document.getElementById('messageTextInput').value = '';
+      if (completeTodoCheck) completeTodoCheck.checked = false;
+      renderComposerImagePreview();
+      saveState();
+      render();
+    }
+
+    function openImageLightbox(src) {
+      const modal = document.getElementById('imageLightbox');
+      const img = document.getElementById('lightboxImg');
+      if (!modal || !img) return;
+      img.src = src;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeImageLightbox() {
+      const modal = document.getElementById('imageLightbox');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function deleteMessage(messageId) {
+      state.messages = state.messages.filter(m => m.id !== messageId);
+      saveState();
+      render();
+    }
+
+    function toggleSidebar(show) {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      if (!sidebar || !overlay) return;
+      if (show) {
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getChannelById(id) {
+      if (!id) return null;
+      return state.channels.find(c => c.id === id) || null;
+    }
+
+    function getTasksForChannel(channelId) {
+      if (!channelId) return [];
+      return state.tasks.filter(t => t.channelId === channelId);
+    }
+
+    function getMessagesForChannel(channelId) {
+      if (!channelId) return [];
+      return state.messages.filter(m => m.channelId === channelId);
+    }
+
+    function getBoardPostsForChannel(channelId) {
+      if (!channelId) return [];
+      return (state.boardPosts || []).filter(p => p.channelId === channelId);
+    }
+
+    function getTaskProgress(task) {
+      const todos = task.todos || [];
+      if (todos.length > 0) {
+        const totalWeight = todos.reduce((sum, td) => sum + (Number(td.weight) > 0 ? Number(td.weight) : 1), 0);
+        const doneWeight = todos
+          .filter(td => td.done)
+          .reduce((sum, td) => sum + (Number(td.weight) > 0 ? Number(td.weight) : 1), 0);
+        return totalWeight > 0 ? Math.min(100, Math.round((doneWeight / totalWeight) * 100)) : 0;
+      }
+      return Number(task.manualProgress) || 0;
+    }
+
+    function getAverageProgress(tasks) {
+      if (!tasks || tasks.length === 0) return 0;
+      const sum = tasks.reduce((acc, t) => acc + getTaskProgress(t), 0);
+      return Math.round(sum / tasks.length);
+    }
+
+    function getNowTimeLabel() {
+      const now = new Date();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${m}/${d} ${hh}:${mm}`;
+    }
+
+    function render() {
+      const visibleChannels = getVisibleChannels();
+      if ((!currentChannelId || !visibleChannels.some(c => c.id === currentChannelId)) && visibleChannels.length > 0) {
+        currentChannelId = visibleChannels[0].id;
+        window.currentChannelId = currentChannelId;
+      }
+      const currentChannel = getChannelById(currentChannelId);
+      const channelTasks = currentChannel ? getTasksForChannel(currentChannel.id) : [];
+      const channelMessages = currentChannel ? getMessagesForChannel(currentChannel.id) : [];
+      const channelBoardPosts = currentChannel ? getBoardPostsForChannel(currentChannel.id) : [];
+
+      // 1. サイドバーのチャンネル一覧
+      const channelListEl = document.getElementById('channelList');
+      if (visibleChannels.length === 0) {
+        channelListEl.innerHTML = `
+          <div class="px-2 py-3 text-[11px] text-slate-500 text-center leading-relaxed">
+            参加中のチャンネルがありません<br />「＋」で作成 または 鍵アイコンで参加
+          </div>
+        `;
+      } else {
+        channelListEl.innerHTML = visibleChannels.map(ch => {
+          const isActive = ch.id === currentChannelId;
+          const chTasks = getTasksForChannel(ch.id);
+          const pct = getAverageProgress(chTasks);
+          const activeClasses = isActive
+            ? 'bg-ec-cyan/15 text-ec-cyanLight border border-ec-cyan/40'
+            : 'text-slate-300 hover:bg-ec-hover border border-transparent';
+
+          return `
+            <button onclick="selectChannel('${escapeHtml(ch.id)}')" class="w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left transition ${activeClasses}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-slate-500 font-bold ${isActive ? 'text-ec-cyanLight' : ''}">#</span>
+                <span class="text-sm font-medium truncate">${escapeHtml(ch.name)}</span>
+              </div>
+              ${chTasks.length > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-ec-bg/80 ${pct === 100 ? 'text-emerald-400' : 'text-slate-400'} shrink-0">${pct}%</span>` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      // 2. 参加中全体サマリー
+      const visibleIds = new Set(visibleChannels.map(c => c.id));
+      const allVisibleTasks = state.tasks.filter(t => visibleIds.has(t.channelId));
+      const overallPct = getAverageProgress(allVisibleTasks);
+      document.getElementById('sidebarOverallPct').textContent = overallPct + '%';
+      document.getElementById('sidebarOverallBar').style.width = overallPct + '%';
+      const doneTotal = allVisibleTasks.filter(t => t.status === '完了').length;
+      document.getElementById('sidebarTaskSummary').textContent = `タスク: ${allVisibleTasks.length}件（完了 ${doneTotal}件）`;
+
+      // 3. プロフィールバー
+      const roleInfo = getRoleInfo(state.profile.role);
+      document.getElementById('profileAvatar').textContent = (state.profile.name || 'メ').slice(0, 1);
+      document.getElementById('profileNameDisplay').textContent = state.profile.name || 'メンバー';
+      const badgeEl = document.getElementById('profileRoleBadge');
+      if (roleInfo) {
+        badgeEl.className = `inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 ${roleInfo.badgeClass}`;
+        badgeEl.textContent = roleInfo.label;
+      } else {
+        badgeEl.className = 'hidden';
+        badgeEl.textContent = '';
+      }
+
+      // 4. ヘッダー & 招待コードボタン（メンバーなら誰でも表示・コピー可能）
+      document.getElementById('headerChannelTitle').textContent = currentChannel ? currentChannel.name : 'チャンネル未選択';
+      document.getElementById('headerChannelDesc').textContent = currentChannel ? (currentChannel.description || '') : '';
+      const inviteBtn = document.getElementById('inviteCodeBtn');
+      const inviteLabel = document.getElementById('inviteCodeLabel');
+      if (currentChannel && currentChannel.inviteCode) {
+        inviteBtn.classList.remove('hidden');
+        inviteBtn.classList.add('inline-flex');
+        inviteLabel.textContent = currentChannel.inviteCode;
+      } else {
+        inviteBtn.classList.add('hidden');
+        inviteBtn.classList.remove('inline-flex');
+      }
+
+      // 5. ダッシュボード
+      const chPct = getAverageProgress(channelTasks);
+      document.getElementById('dashboardSubtitle').textContent = currentChannel
+        ? `# ${currentChannel.name} の達成状況`
+        : 'チャンネルを作成または招待コードで参加してください';
+      document.getElementById('dashboardPct').textContent = chPct;
+      document.getElementById('dashboardProgressBar').style.width = chPct + '%';
+
+      const statusCountersEl = document.getElementById('statusCounters');
+      statusCountersEl.innerHTML = STATUSES.map(st => {
+        const count = channelTasks.filter(t => t.status === st).length;
+        return `
+          <div class="px-3 py-2 rounded-xl bg-ec-card border border-ec-border flex items-center justify-between">
+            <span class="text-xs text-slate-400">${st}</span>
+            <span class="text-sm font-bold text-white">${count}</span>
+          </div>
+        `;
+      }).join('');
+
+      // 6. タブ切替
+      const tabTasks = document.getElementById('tabTasks');
+      const tabChat = document.getElementById('tabChat');
+      const tabBoard = document.getElementById('tabBoard');
+      const tasksView = document.getElementById('tasksView');
+      const chatView = document.getElementById('chatView');
+      const boardView = document.getElementById('boardView');
+      const statusFilterBar = document.getElementById('statusFilterBar');
+      document.getElementById('chatCountBadge').textContent = channelMessages.length;
+      const boardCountBadge = document.getElementById('boardCountBadge');
+      if (boardCountBadge) boardCountBadge.textContent = channelBoardPosts.length;
+
+      tabTasks.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white';
+      tabChat.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5';
+      if (tabBoard) tabBoard.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5';
+      tasksView.classList.add('hidden');
+      chatView.classList.add('hidden');
+      if (boardView) boardView.classList.add('hidden');
+      statusFilterBar.classList.add('hidden');
+
+      if (currentView === 'tasks') {
+        tabTasks.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-ec-cyan text-slate-950';
+        tasksView.classList.remove('hidden');
+        statusFilterBar.classList.remove('hidden');
+      } else if (currentView === 'chat') {
+        tabChat.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-ec-cyan text-slate-950 flex items-center gap-1.5';
+        chatView.classList.remove('hidden');
+      } else if (currentView === 'board' && boardView) {
+        if (tabBoard) tabBoard.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-ec-cyan text-slate-950 flex items-center gap-1.5';
+        boardView.classList.remove('hidden');
+      }
+
+      // 7. ステータスフィルター
+      const filters = ['すべて', ...STATUSES];
+      statusFilterBar.innerHTML = filters.map(f => {
+        const active = statusFilter === f;
+        return `
+          <button onclick="setStatusFilter('${f}')" class="px-3 py-1 rounded-full text-xs font-bold border transition ${
+            active
+              ? 'bg-ec-cyan/20 text-ec-cyanLight border-ec-cyan/50'
+              : 'bg-ec-panel text-slate-400 border-ec-border hover:text-white hover:border-slate-500'
+          }">${f}</button>
+        `;
+      }).join('');
+
+      // 8. タスク一覧
+      const filteredTasks = statusFilter === 'すべて'
+        ? channelTasks
+        : channelTasks.filter(t => t.status === statusFilter);
+
+      const taskListEl = document.getElementById('taskList');
+      if (filteredTasks.length === 0) {
+        taskListEl.innerHTML = `
+          <div class="col-span-full py-12 px-4 rounded-2xl bg-ec-panel border border-dashed border-ec-border text-center">
+            <p class="text-sm text-slate-400 mb-3">表示できるタスクがありません</p>
+            <button onclick="openTaskModal()" class="px-4 py-2 rounded-xl bg-ec-card hover:bg-ec-hover border border-ec-border text-ec-cyanLight text-xs font-bold transition">
+              ＋ タスクを追加する
+            </button>
+          </div>
+        `;
+      } else {
+        taskListEl.innerHTML = filteredTasks.map(task => renderTaskCard(task)).join('');
+      }
+
+      // 9. ひとこと報告
+      document.getElementById('chatComposerAuthor').textContent = state.profile.name || 'メンバー';
+      const composerRoleEl = document.getElementById('chatComposerRole');
+      if (roleInfo) {
+        composerRoleEl.className = `px-1.5 py-0.5 rounded text-[10px] font-bold ${roleInfo.badgeClass}`;
+        composerRoleEl.textContent = roleInfo.label;
+      } else {
+        composerRoleEl.className = 'hidden';
+        composerRoleEl.textContent = '';
+      }
+
+      const todoSelectEl = document.getElementById('messageTodoSelect');
+      if (todoSelectEl) {
+        const todoOptions = [];
+        channelTasks.forEach(t => {
+          (t.todos || []).forEach(td => {
+            const val = `${t.id}::${td.id}`;
+            const statusMark = td.done ? '[済] ' : '';
+            todoOptions.push(`<option value="${escapeHtml(val)}" ${selectedTodoRef === val ? 'selected' : ''}>${statusMark}${escapeHtml(t.title)} / ${escapeHtml(td.text)}</option>`);
+          });
+        });
+        todoSelectEl.innerHTML = `<option value="">（なし）</option>` + todoOptions.join('');
+      }
+
+      const messageListEl = document.getElementById('messageList');
+      if (channelMessages.length === 0) {
+        messageListEl.innerHTML = `
+          <div class="py-10 px-4 rounded-2xl bg-ec-panel border border-dashed border-ec-border text-center text-sm text-slate-400">
+            まだ報告がありません。今日の進捗や相談を投稿してみよう！
+          </div>
+        `;
+      } else {
+        messageListEl.innerHTML = channelMessages.map(msg => {
+          const mRole = getRoleInfo(msg.role);
+          const tagStyle = MESSAGE_TAG_STYLES[msg.tag] || MESSAGE_TAG_STYLES['報告'];
+          const imgs = Array.isArray(msg.images) ? msg.images.filter(s => typeof s === 'string' && s.length > 0) : [];
+          return `
+            <div class="p-4 rounded-2xl bg-ec-panel border border-ec-border flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <div class="w-9 h-9 rounded-full bg-ec-card border border-ec-border flex items-center justify-center font-bold text-sm text-ec-cyanLight shrink-0">
+                  ${escapeHtml(msg.author.slice(0, 1))}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2 mb-1">
+                    <span class="text-sm font-bold text-white">${escapeHtml(msg.author)}</span>
+                    ${mRole ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${mRole.badgeClass}">${escapeHtml(mRole.label)}</span>` : ''}
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${tagStyle}">${escapeHtml(msg.tag)}</span>
+                    <span class="text-[11px] text-slate-500">${escapeHtml(msg.timestamp)}</span>
+                  </div>
+                  ${msg.linkedTodoText ? `
+                    <div class="inline-flex items-center gap-1.5 px-2 py-1 mb-2 rounded-lg bg-ec-card border border-ec-cyan/30 text-[11px] text-ec-cyanLight">
+                      <span class="text-slate-400">To-Do:</span>
+                      <span class="font-bold truncate max-w-[260px] sm:max-w-md">${escapeHtml(msg.linkedTaskTitle ? msg.linkedTaskTitle + ' / ' : '')}${escapeHtml(msg.linkedTodoText)}</span>
+                    </div>
+                  ` : ''}
+                  <p class="text-sm text-slate-200 break-words leading-relaxed">${escapeHtml(msg.text)}</p>
+                  ${imgs.length > 0 ? `
+                    <div class="flex flex-wrap gap-2 mt-2.5">
+                      ${imgs.map(src => `
+                        <button type="button" onclick="openImageLightbox('${escapeHtml(src)}')" class="block w-28 h-28 sm:w-36 sm:h-36 rounded-xl overflow-hidden border border-ec-border hover:border-ec-cyan/60 transition bg-ec-bg">
+                          <img src="${escapeHtml(src)}" alt="添付画像" class="w-full h-full object-cover" />
+                        </button>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+              <button onclick="deleteMessage('${escapeHtml(msg.id)}')" class="text-slate-600 hover:text-rose-400 p-1 transition shrink-0" title="削除">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 10. 掲示板
+      const boardListEl = document.getElementById('boardList');
+      if (boardListEl) {
+        if (channelBoardPosts.length === 0) {
+          boardListEl.innerHTML = `
+            <div class="col-span-full py-10 px-4 rounded-2xl bg-ec-panel border border-dashed border-ec-border text-center text-sm text-slate-400">
+              まだ掲示板の投稿がありません。お知らせやメモを投稿してみよう！
+            </div>
+          `;
+        } else {
+          const catStyles = {
+            'お知らせ': 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
+            'メモ': 'bg-slate-500/20 text-slate-300 border border-slate-500/40',
+            '重要': 'bg-rose-500/20 text-rose-300 border border-rose-500/40',
+          };
+          boardListEl.innerHTML = channelBoardPosts.map(post => {
+            const imgs = Array.isArray(post.images) ? post.images.filter(s => typeof s === 'string' && s.length > 0) : [];
+            const catClass = catStyles[post.category] || catStyles['お知らせ'];
+            return `
+              <article class="p-4 rounded-2xl bg-ec-panel border border-ec-border flex flex-col gap-2.5 shadow-lg">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${catClass}">${escapeHtml(post.category || 'お知らせ')}</span>
+                    <span class="text-[11px] text-slate-500">${escapeHtml(post.timestamp)}</span>
+                  </div>
+                  <button onclick="deleteBoardPost('${escapeHtml(post.id)}')" class="text-slate-600 hover:text-rose-400 p-1 transition shrink-0" title="削除">✕</button>
+                </div>
+                <h4 class="text-base font-bold text-white break-words">${escapeHtml(post.title)}</h4>
+                <p class="text-sm text-slate-200 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(post.body)}</p>
+                ${imgs.length > 0 ? `
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    ${imgs.map(src => `
+                      <button type="button" onclick="openImageLightbox('${escapeHtml(src)}')" class="block w-32 h-32 rounded-xl overflow-hidden border border-ec-border hover:border-ec-cyan/60 transition bg-ec-bg">
+                        <img src="${escapeHtml(src)}" alt="添付画像/GIF" class="w-full h-full object-cover" />
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+                <div class="pt-2 border-t border-ec-border/60 text-[11px] text-slate-400">
+                  投稿者: <span class="text-slate-200 font-bold">${escapeHtml(post.author)}</span>
+                </div>
+              </article>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function openChannelModal() {
+      document.getElementById('channelNameInput').value = '';
+      document.getElementById('channelDescInput').value = '';
+      const modal = document.getElementById('channelModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openJoinChannelModal() {
+      document.getElementById('joinCodeInput').value = '';
+      const errEl = document.getElementById('joinCodeError');
+      if (errEl) errEl.classList.add('hidden');
+      const modal = document.getElementById('joinChannelModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function handleAddChannel(e) {
+      e.preventDefault();
+      const name = document.getElementById('channelNameInput').value.trim();
+      const desc = document.getElementById('channelDescInput').value.trim();
+      if (!name) return;
+      const newCh = {
+        id: 'ch_' + Date.now(),
+        name,
+        description: desc,
+        inviteCode: generateInviteCode(),
+        creatorId: window.myUid || '',
+      };
+      state.channels.push(newCh);
+      if (!joinedChannelIds.includes(newCh.id)) {
+        joinedChannelIds.push(newCh.id);
+        saveJoinedChannels(joinedChannelIds);
+      }
+      currentChannelId = newCh.id;
+      window.currentChannelId = newCh.id;
+      saveState();
+      closeModal('channelModal');
+      render();
+    }
+
+    function handleJoinChannel(e) {
+      e.preventDefault();
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      const errEl = document.getElementById('joinCodeError');
+      const found = state.channels.find(ch => (ch.inviteCode || '').toUpperCase() === code);
+      if (!found) {
+        if (errEl) {
+          errEl.textContent = '招待コードが見つかりませんでした。';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      if (!joinedChannelIds.includes(found.id)) {
+        joinedChannelIds.push(found.id);
+        saveJoinedChannels(joinedChannelIds);
+      }
+      currentChannelId = found.id;
+      window.currentChannelId = found.id;
+      closeModal('joinChannelModal');
+      render();
+    }
+
+    function copyCurrentInviteCode() {
+      const ch = getChannelById(currentChannelId);
+      if (!ch || !ch.inviteCode) return;
+      const temp = document.createElement('input');
+      temp.value = ch.inviteCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      const label = document.getElementById('inviteCodeLabel');
+      if (label) {
+        label.textContent = 'COPIED!';
+        setTimeout(() => { label.textContent = ch.inviteCode; }, 1200);
+      }
+    }
+
+    function addModalTodoRow(text = '', weight = 10) {
+      const container = document.getElementById('modalTodoRows');
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2 modal-todo-row';
+      row.innerHTML = `
+        <input type="text" value="${escapeHtml(text)}" placeholder="To-Doの内容" class="flex-1 min-w-0 bg-ec-card border border-ec-border rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan modal-todo-text" />
+        <input type="number" min="1" max="100" value="${Number(weight) || 10}" class="w-16 bg-ec-card border border-ec-border rounded-lg px-2 py-1.5 text-xs text-white text-right focus:outline-none focus:border-ec-cyan modal-todo-weight" />
+        <span class="text-[10px] text-slate-400 shrink-0">pt</span>
+        <button type="button" onclick="this.parentElement.remove()" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function openTaskModal() {
+      document.getElementById('taskTitleInput').value = '';
+      document.getElementById('taskAssigneeInput').value = '';
+      const visible = getVisibleChannels();
+      const chSelect = document.getElementById('taskChannelInput');
+      if (visible.length === 0) {
+        chSelect.innerHTML = `<option value="">（チャンネル未作成）</option>`;
+      } else {
+        chSelect.innerHTML = visible.map(ch =>
+          `<option value="${escapeHtml(ch.id)}" ${ch.id === currentChannelId ? 'selected' : ''}># ${escapeHtml(ch.name)}</option>`
+        ).join('');
+      }
+
+      const suggestEl = document.getElementById('assigneeSuggestions');
+      if (suggestEl) {
+        const opts = (state.roles || []).map(r => `<option value="@${escapeHtml(r.label)}">`);
+        if (state.profile && state.profile.name) {
+          opts.push(`<option value="@${escapeHtml(state.profile.name)}">`);
+        }
+        suggestEl.innerHTML = opts.join('');
+      }
+
+      const todoRows = document.getElementById('modalTodoRows');
+      todoRows.innerHTML = '';
+      addModalTodoRow();
+
+      const modal = document.getElementById('taskModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function handleAddTask(e) {
+      e.preventDefault();
+      const title = document.getElementById('taskTitleInput').value.trim();
+      if (!title) return;
+
+      const channelId = document.getElementById('taskChannelInput').value || currentChannelId || '';
+      let assignee = document.getElementById('taskAssigneeInput').value.trim();
+      if (assignee && !assignee.startsWith('@')) assignee = '@' + assignee;
+      if (!assignee) assignee = '@' + (state.profile.name || 'メンバー');
+
+      const rows = Array.from(document.querySelectorAll('#modalTodoRows .modal-todo-row'));
+      const todos = rows.map((row, idx) => {
+        const text = row.querySelector('.modal-todo-text').value.trim();
+        const weight = Number(row.querySelector('.modal-todo-weight').value) || 10;
+        if (!text) return null;
+        return {
+          id: 'td_' + Date.now() + '_' + idx,
+          text,
+          weight: weight > 0 ? weight : 10,
+          done: false,
+          comments: [],
+        };
+      }).filter(Boolean);
+
+      state.tasks.unshift({
+        id: 'task_' + Date.now(),
+        title,
+        channelId,
+        assignee,
+        role: state.profile.role || '',
+        status: '未着手',
+        manualProgress: 0,
+        todos,
+      });
+      saveState();
+      closeModal('taskModal');
+      render();
+    }
+
+    function deleteTask(taskId) {
+      state.tasks = state.tasks.filter(t => t.id !== taskId);
+      saveState();
+      render();
+    }
+
+    function removePendingBoardImage(idx) {
+      pendingBoardImages.splice(idx, 1);
+      renderBoardImagePreview();
+    }
+
+    function renderBoardImagePreview() {
+      const container = document.getElementById('boardImagePreview');
+      if (!container) return;
+      if (pendingBoardImages.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+      container.classList.remove('hidden');
+      container.innerHTML = pendingBoardImages.map((src, idx) => `
+        <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-ec-border bg-ec-card">
+          <img src="${src}" alt="添付プレビュー" class="w-full h-full object-cover" />
+          <button type="button" onclick="removePendingBoardImage(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center justify-center hover:bg-rose-500 transition">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function handleBoardImageSelect(e) {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        if (!file.type.startsWith('image/')) return;
+        readMediaFileAsDataUrl(file, (src) => {
+          pendingBoardImages.push(src);
+          renderBoardImagePreview();
+        });
+      });
+      e.target.value = '';
+    }
+
+    function handleAddBoardPost(e) {
+      e.preventDefault();
+      const title = document.getElementById('boardTitleInput').value.trim();
+      const body = document.getElementById('boardBodyInput').value.trim();
+      const category = document.getElementById('boardCategoryInput').value;
+      if (!title || !body) return;
+      if (!Array.isArray(state.boardPosts)) state.boardPosts = [];
+      const images = pendingBoardImages.filter(src => typeof src === 'string' && src.startsWith('data:'));
+      state.boardPosts.unshift({
+        id: 'post_' + Date.now(),
+        channelId: currentChannelId || '',
+        category,
+        title,
+        body,
+        images,
+        author: state.profile.name || 'メンバー',
+        timestamp: getNowTimeLabel(),
+      });
+      pendingBoardImages = [];
+      document.getElementById('boardTitleInput').value = '';
+      document.getElementById('boardBodyInput').value = '';
+      renderBoardImagePreview();
+      saveState();
+      render();
+    }
+
+    function deleteBoardPost(postId) {
+      state.boardPosts = (state.boardPosts || []).filter(p => p.id !== postId);
+      saveState();
+      render();
+    }
+
+    function openProfileModal() {
+      document.getElementById('profileNameInput').value = state.profile.name || '';
+      renderRoleSelectAndInput();
+      const ch = getChannelById(currentChannelId);
+      const delBtn = document.getElementById('deleteChannelBtn');
+      if (delBtn) {
+        if (ch && isCurrentUserCreator(ch)) {
+          delBtn.classList.remove('hidden');
+          delBtn.textContent = 'このチャンネルを削除';
+        } else {
+          delBtn.classList.add('hidden');
+        }
+      }
+      deleteChannelArmed = false;
+      const modal = document.getElementById('profileModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderRoleSelectAndInput() {
+      const selectEl = document.getElementById('profileRoleSelect');
+      if (!selectEl) return;
+
+      const roles = Array.isArray(state.roles) ? state.roles : [];
+      selectEl.innerHTML = `<option value="">（ロールなし）</option>` + roles.map(r =>
+        `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`
+      ).join('');
+
+      const matched = roles.find(r => r.id === state.profile.role || r.label === state.profile.role);
+      selectEl.value = matched ? matched.id : '';
+    }
+
+    function handleAddRole() {
+      const nameInput = document.getElementById('newRoleNameInput');
+      const colorInput = document.getElementById('newRoleColorInput');
+      const label = nameInput.value.trim();
+      if (!label) return;
+      if (!Array.isArray(state.roles)) state.roles = [];
+      const newRole = {
+        id: 'role_' + Date.now(),
+        label,
+        color: colorInput.value || 'cyan',
+      };
+      state.roles.push(newRole);
+      nameInput.value = '';
+      saveState();
+      renderRoleSelectAndInput();
+      const selectEl = document.getElementById('profileRoleSelect');
+      if (selectEl) selectEl.value = newRole.id;
+    }
+
+    function handleSaveProfile(e) {
+      e.preventDefault();
+      const name = document.getElementById('profileNameInput').value.trim();
+      const selectEl = document.getElementById('profileRoleSelect');
+      if (!name) return;
+      const selectedRole = selectEl ? selectEl.value : '';
+      state.profile = { name, role: selectedRole || '' };
+      saveState();
+      closeModal('profileModal');
+      render();
+    }
+
+    function confirmDeleteCurrentChannel() {
+      const ch = getChannelById(currentChannelId);
+      if (!ch || !isCurrentUserCreator(ch)) return;
+      const btn = document.getElementById('deleteChannelBtn');
+      if (!deleteChannelArmed) {
+        deleteChannelArmed = true;
+        if (btn) btn.textContent = '本当に削除？（もう一回押す）';
+        return;
+      }
+      state.channels = state.channels.filter(c => c.id !== ch.id);
+      state.tasks = state.tasks.filter(t => t.channelId !== ch.id);
+      state.messages = state.messages.filter(m => m.channelId !== ch.id);
+      state.boardPosts = (state.boardPosts || []).filter(p => p.channelId !== ch.id);
+      joinedChannelIds = joinedChannelIds.filter(id => id !== ch.id);
+      saveJoinedChannels(joinedChannelIds);
+      const visible = getVisibleChannels();
+      currentChannelId = visible[0] ? visible[0].id : null;
+      window.currentChannelId = currentChannelId;
+      deleteChannelArmed = false;
+      saveState();
+      closeModal('profileModal');
+      render();
+    }
+
+    function closeModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectChannel(channelId) {
+      currentChannelId = channelId;
+      window.currentChannelId = channelId;
+      toggleSidebar(false);
+      render();
+    }
+
+    function switchView(view) {
+      currentView = view;
+      render();
+    }
+
+    function setStatusFilter(filter) {
+      statusFilter = filter;
+      render();
+    }
+
+    function renderTaskCard(task) {
+      const todos = Array.isArray(task.todos) ? task.todos : [];
+      const totalWeight = todos.reduce((sum, td) => sum + (Number(td.weight) > 0 ? Number(td.weight) : 1), 0);
+      const doneCount = todos.filter(td => td.done).length;
+      const pct = getTaskProgress(task);
+      const statusStyle = STATUS_STYLES[task.status] || STATUS_STYLES['未着手'];
+      const ch = getChannelById(task.channelId);
+
+      const todosHtml = todos.length > 0 ? `
+        <div class="space-y-1.5 mt-3 pt-3 border-t border-ec-border/70">
+          ${todos.map(td => {
+            const w = Number(td.weight) > 0 ? Number(td.weight) : 1;
+            const sharePct = totalWeight > 0 ? Math.round((w / totalWeight) * 100) : 0;
+            const comments = Array.isArray(td.comments) ? td.comments : [];
+            const todoKey = `${task.id}__${td.id}`;
+            return `
+              <div class="p-2 rounded-xl bg-ec-card/70 border border-ec-border/60 space-y-2">
+                <label class="flex items-center justify-between gap-2 hover:bg-ec-hover/60 rounded-lg p-0.5 cursor-pointer transition">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <input type="checkbox" ${td.done ? 'checked' : ''} onchange="toggleTodo('${escapeHtml(task.id)}', '${escapeHtml(td.id)}')" class="w-4 h-4 rounded accent-cyan-400 shrink-0" />
+                    <span class="text-xs ${td.done ? 'line-through text-slate-500' : 'text-slate-200'} break-words">${escapeHtml(td.text)}</span>
+                  </div>
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-ec-bg text-ec-cyanLight shrink-0">${w}pt (${sharePct}%)</span>
+                </label>
+
+                <div class="pl-6 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="toggleTodoComments('${escapeHtml(todoKey)}')" class="text-[10px] font-bold text-slate-400 hover:text-ec-cyanLight transition">
+                      コメント (${comments.length})
+                    </button>
+                  </div>
+
+                  <div id="todoComments_${escapeHtml(todoKey)}" class="space-y-1.5">
+                    ${comments.map(c => {
+                      const media = Array.isArray(c.media) ? c.media : [];
+                      return `
+                        <div class="p-2 rounded-lg bg-ec-panel/90 border border-ec-border/70 text-[11px] space-y-1">
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                              <span class="font-bold text-white truncate">${escapeHtml(c.author || 'メンバー')}</span>
+                              <span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(c.timestamp || '')}</span>
+                            </div>
+                            <button type="button" onclick="deleteTodoComment('${escapeHtml(task.id)}', '${escapeHtml(td.id)}', '${escapeHtml(c.id)}')" class="text-slate-600 hover:text-rose-400 text-[10px] px-1" title="削除">✕</button>
+                          </div>
+                          ${c.text ? `<p class="text-slate-200 whitespace-pre-wrap break-words">${escapeHtml(c.text)}</p>` : ''}
+                          ${media.length > 0 ? `
+                            <div class="flex flex-wrap gap-1.5 pt-0.5">
+                              ${media.map(m => m.type === 'video'
+                                ? `<video src="${escapeHtml(m.src)}" controls playsinline preload="metadata" class="max-w-[200px] max-h-32 rounded-lg border border-ec-border bg-black"></video>`
+                                : `<button type="button" onclick="openImageLightbox('${escapeHtml(m.src)}')" class="block w-20 h-20 rounded-lg overflow-hidden border border-ec-border hover:border-ec-cyan/60 bg-ec-bg"><img src="${escapeHtml(m.src)}" alt="添付メディア" class="w-full h-full object-cover" /></button>`
+                              ).join('')}
+                            </div>
+                          ` : ''}
+                        </div>
+                      `;
+                    }).join('')}
+
+                    <form onsubmit="handleAddTodoComment(event, '${escapeHtml(task.id)}', '${escapeHtml(td.id)}')" class="space-y-1.5 pt-0.5">
+                      <div class="flex items-center gap-1.5">
+                        <input type="text" data-todo-comment-text="${escapeHtml(todoKey)}" placeholder="To-Doにコメント..." class="flex-1 min-w-0 bg-ec-bg border border-ec-border rounded-lg px-2.5 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-ec-cyan" />
+                        <label class="px-2 py-1 rounded-lg bg-ec-bg hover:bg-ec-hover border border-ec-border text-[10px] font-bold text-slate-300 hover:text-ec-cyanLight cursor-pointer shrink-0 transition" title="画像・GIF・動画を添付">
+                          添付
+                          <input type="file" accept="image/*,image/gif,video/*" multiple class="hidden" onchange="handleTodoCommentMediaSelect(event, '${escapeHtml(todoKey)}')" />
+                        </label>
+                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-ec-cyan hover:bg-ec-cyanLight text-slate-950 text-[10px] font-bold shrink-0 transition">投稿</button>
+                      </div>
+                      <div id="todoCommentPreview_${escapeHtml(todoKey)}" class="hidden flex flex-wrap gap-1.5"></div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '';
+
+      return `
+        <article class="p-4 rounded-2xl bg-ec-panel border border-ec-border shadow-lg flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${statusStyle}">${escapeHtml(task.status || '未着手')}</span>
+                  ${ch ? `<span class="text-[10px] text-slate-400">#${escapeHtml(ch.name)}</span>` : ''}
+                  ${task.assignee ? `<span class="text-[10px] font-bold text-ec-cyanLight">${escapeHtml(task.assignee)}</span>` : ''}
+                </div>
+                <h4 class="text-base font-bold text-white break-words">${escapeHtml(task.title)}</h4>
+              </div>
+              <button onclick="deleteTask('${escapeHtml(task.id)}')" class="text-slate-600 hover:text-rose-400 p-1 transition shrink-0" title="削除">✕</button>
+            </div>
+
+            <div class="mt-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-slate-400">${todos.length > 0 ? `完了 ${doneCount}/${todos.length}` : '進捗'}</span>
+                <span class="font-bold text-ec-cyanLight">${pct}%</span>
+              </div>
+              <div class="w-full h-2 bg-ec-bg rounded-full overflow-hidden">
+                <div class="progress-fill h-full bg-gradient-to-r from-cyan-600 to-ec-cyanLight rounded-full" style="width: ${pct}%"></div>
+              </div>
+            </div>
+
+            ${todosHtml}
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-ec-border/60">
+            <span class="text-[11px] text-slate-400">ステータス</span>
+            <select onchange="updateTaskStatus('${escapeHtml(task.id)}', this.value)" class="bg-ec-card border border-ec-border rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-ec-cyan">
+              ${STATUSES.map(st => `<option value="${st}" ${task.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+        </article>
+      `;
+    }
+
+    function toggleTodo(taskId, todoId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task || !Array.isArray(task.todos)) return;
+      const td = task.todos.find(item => item.id === todoId);
+      if (!td) return;
+      td.done = !td.done;
+      const pct = getTaskProgress(task);
+      if (pct === 100) {
+        task.status = '完了';
+      } else if (task.status === '完了') {
+        task.status = '作業中';
+      }
+      saveState();
+      render();
+    }
+
+    function updateTaskStatus(taskId, nextStatus) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.status = nextStatus;
+      saveState();
+      render();
+    }
+
+    const pendingTodoCommentMedia = {};
+
+    function toggleTodoComments(todoKey) {
+      const el = document.getElementById('todoComments_' + todoKey);
+      if (!el) return;
+      el.classList.toggle('hidden');
+    }
+
+    function renderTodoCommentPreview(todoKey) {
+      const previewEl = document.getElementById('todoCommentPreview_' + todoKey);
+      if (!previewEl) return;
+      const list = pendingTodoCommentMedia[todoKey] || [];
+      if (list.length === 0) {
+        previewEl.classList.add('hidden');
+        previewEl.innerHTML = '';
+        return;
+      }
+      previewEl.classList.remove('hidden');
+      previewEl.innerHTML = list.map((m, idx) => `
+        <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-ec-border bg-ec-bg">
+          ${m.type === 'video'
+            ? `<video src="${escapeHtml(m.src)}" class="w-full h-full object-cover" muted></video>`
+            : `<img src="${escapeHtml(m.src)}" alt="プレビュー" class="w-full h-full object-cover" />`
+          }
+          <button type="button" onclick="removeTodoCommentMedia('${escapeHtml(todoKey)}', ${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 text-white text-[9px] font-bold flex items-center justify-center hover:bg-rose-500">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removeTodoCommentMedia(todoKey, idx) {
+      if (!Array.isArray(pendingTodoCommentMedia[todoKey])) return;
+      pendingTodoCommentMedia[todoKey].splice(idx, 1);
+      renderTodoCommentPreview(todoKey);
+    }
+
+    function handleTodoCommentMediaSelect(e, todoKey) {
+      const files = Array.from(e.target.files || []);
+      if (!Array.isArray(pendingTodoCommentMedia[todoKey])) {
+        pendingTodoCommentMedia[todoKey] = [];
+      }
+      files.forEach(file => {
+        const isImage = file.type.startsWith('image/');
+        const isVideo = file.type.startsWith('video/');
+        if (!isImage && !isVideo) return;
+        readMediaFileAsDataUrl(file, (src) => {
+          pendingTodoCommentMedia[todoKey].push({
+            type: isVideo ? 'video' : 'image',
+            src,
+          });
+          renderTodoCommentPreview(todoKey);
+        });
+      });
+      e.target.value = '';
+    }
+
+    function handleAddTodoComment(e, taskId, todoId) {
+      e.preventDefault();
+      const todoKey = `${taskId}__${todoId}`;
+      const input = document.querySelector(`[data-todo-comment-text="${todoKey}"]`);
+      const text = input ? input.value.trim() : '';
+      const media = Array.isArray(pendingTodoCommentMedia[todoKey]) ? [...pendingTodoCommentMedia[todoKey]] : [];
+      if (!text && media.length === 0) return;
+
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task || !Array.isArray(task.todos)) return;
+      const td = task.todos.find(item => item.id === todoId);
+      if (!td) return;
+
+      if (!Array.isArray(td.comments)) td.comments = [];
+      td.comments.push({
+        id: 'cmt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        author: state.profile.name || 'メンバー',
+        text,
+        media,
+        timestamp: getNowTimeLabel(),
+      });
+
+      delete pendingTodoCommentMedia[todoKey];
+      if (input) input.value = '';
+      saveState();
+      render();
+    }
+
+    function deleteTodoComment(taskId, todoId, commentId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task || !Array.isArray(task.todos)) return;
+      const td = task.todos.find(item => item.id === todoId);
+      if (!td || !Array.isArray(td.comments)) return;
+      td.comments = td.comments.filter(c => c.id !== commentId);
+      saveState();
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
